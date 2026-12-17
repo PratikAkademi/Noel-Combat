@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vakum Düellosu: Yılbaşı Özel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #2b140d;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(255, 252, 245, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 3px solid rgba(255, 255, 255, 0.96);
+            box-shadow: 0 12px 32px rgba(15, 35, 25, 0.35);
+        }
+        .btn-bounce {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+        }
+        .btn-bounce:active {
+            transform: scale(0.94) translateY(2px);
+        }
+        @keyframes blueFlamePulse {
+            0%, 100% { box-shadow: 0 0 10px #38bdf8, 0 0 20px #0284c7; }
+            50% { box-shadow: 0 0 18px #7dd3fc, 0 0 30px #0369a1; }
+        }
+        .blue-flame-badge {
+            animation: blueFlamePulse 0.9s infinite ease-in-out;
+        }
+        @keyframes greenFlamePulse {
+            0%, 100% { box-shadow: 0 0 10px #4ade80, 0 0 20px #16a34a; }
+            50% { box-shadow: 0 0 18px #86efac, 0 0 30px #15803d; }
+        }
+        .green-flame-badge {
+            animation: greenFlamePulse 0.9s infinite ease-in-out;
+        }
+        .char-btn {
+            transition: all 0.15s ease;
+        }
+        .char-btn.selected-p1 {
+            border-color: #dc2626;
+            background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(220, 38, 38, 0.25);
+        }
+        .char-btn.selected-p2 {
+            border-color: #059669;
+            background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(5, 150, 105, 0.25);
+        }
+        .diff-btn {
+            transition: all 0.15s ease;
+        }
+        .diff-btn.selected-diff {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            color: #ffffff;
+            border-color: #fde047;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(180, 83, 9, 0.35);
+        }
+        .hare-btn {
+            transition: all 0.15s ease;
+        }
+        .hare-btn.hare-active {
+            transform: scale(1.06);
+            ring: 2px solid #fff;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- Ana Oyun Alanı (Canvas) -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Kayıt / Bildirim (Toast) Mesajı -->
+    <div id="toastNotification" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-emerald-700 text-white px-5 py-2 rounded-full font-extrabold text-xs sm:text-sm shadow-xl border-2 border-amber-300 flex items-center gap-2 pointer-events-none">
+        <span>✨</span>
+        <span id="toastText">Oyun Kaydedildi!</span>
+    </div>
+
+    <!-- Üst Bilgi Paneli (Sağlık Barları, Alev & Tıklanabilir Hare Hakları, Ana Menü, Kaydet & Ses) -->
+    <div id="hudPanel" class="hidden absolute top-0 left-0 w-full p-2 sm:p-3 pointer-events-none flex flex-col gap-1.5 z-10">
+        <div class="flex items-center justify-between gap-1.5 sm:gap-2 max-w-4xl mx-auto w-full">
+            <!-- Oyuncu 1 Sağlık & Hak Kartı -->
+            <div id="p1HudCard" class="flex-1 glass-panel rounded-2xl p-2 sm:p-2.5 border-red-300 transition-all pointer-events-auto">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="p1IconBadge" class="text-sm sm:text-base">🎅</span>
+                        <span id="p1NameLabel" class="text-xs sm:text-sm font-extrabold text-red-950 truncate">1P NOEL BABA</span>
+                    </div>
+                    <span id="p1GripText" class="text-xs sm:text-sm font-extrabold text-red-700 shrink-0">100 HP</span>
+                </div>
+                <div class="w-full h-3 sm:h-3.5 bg-red-100 rounded-full overflow-hidden p-0.5 border border-red-200">
+                    <div id="p1GripBar" class="h-full rounded-full bg-gradient-to-r from-red-700 via-red-500 to-amber-400 transition-all duration-300" style="width: 100%;"></div>
+                </div>
+                <!-- Alev (Saldırı) & Tıklanabilir Yeşil/Mavi Hare (Koruma Kalkanı) Hakları -->
+                <div class="flex flex-wrap items-center justify-between gap-1 mt-1.5">
+                    <div class="flex items-center gap-1 text-[10px] sm:text-xs font-bold text-stone-600">
+                        <span id="p1LastScore" class="bg-stone-100 px-1.5 py-0.5 rounded-md border border-stone-200">Son: -</span>
+                        <span id="p1GreenFlameBadge" class="hidden bg-emerald-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full green-flame-badge">💚 1.5X</span>
+                        <span id="p1BlueFlameBadge" class="hidden bg-sky-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full blue-flame-badge">🔥 2X</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button type="button" id="p1GreenHareBtn" class="hidden hare-btn btn-bounce bg-emerald-600 hover:bg-emerald-500 text-white border-2 border-emerald-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full green-flame-badge" title="Yeşil Hare Kalkanını Aç (10 HP)">
+                            🟢🛡️ <span id="p1GreenHareCount">0</span>
+                        </button>
+                        <button type="button" id="p1BlueHareBtn" class="hidden hare-btn btn-bounce bg-sky-600 hover:bg-sky-500 text-white border-2 border-sky-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full blue-flame-badge" title="Mavi Hare Kalkanını Aç (15 HP)">
+                            🔵🛡️ <span id="p1BlueHareCount">0</span>
+                        </button>
+                        <span id="p1ActiveShieldTag" class="hidden text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Orta Kontrol Butonları: Ana Menü, Kaydet & Ses -->
+            <div class="flex flex-col sm:flex-row gap-1.5 pointer-events-auto shrink-0">
+                <button id="hudMenuBtn" class="glass-panel btn-bounce w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-red-800 border-amber-400" title="Ana Menüye Dön" aria-label="Ana Menüye Dön">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1v-9.5z"/>
+                    </svg>
+                </button>
+                <button id="saveGameBtn" class="glass-panel btn-bounce w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-emerald-800 border-amber-400" title="Oyunu Kaydet" aria-label="Oyunu Kaydet">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-8H7v8M7 3v5h8"/>
+                    </svg>
+                </button>
+                <button id="soundToggleBtn" class="glass-panel btn-bounce w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-amber-900 border-amber-400" aria-label="Sesi Aç/Kapat">
+                    <svg id="soundOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                    </svg>
+                    <svg id="soundOffIcon" class="w-5 h-5 hidden text-rose-600" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Oyuncu 2 Sağlık & Hak Kartı -->
+            <div id="p2HudCard" class="flex-1 glass-panel rounded-2xl p-2 sm:p-2.5 border-emerald-300 transition-all pointer-events-auto">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="p2GripText" class="text-xs sm:text-sm font-extrabold text-emerald-700 shrink-0">100 HP</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="p2NameLabel" class="text-xs sm:text-sm font-extrabold text-emerald-950 truncate">ELF (CPU)</span>
+                        <span id="p2IconBadge" class="text-sm sm:text-base">🧝</span>
+                    </div>
+                </div>
+                <div class="w-full h-3 sm:h-3.5 bg-emerald-100 rounded-full overflow-hidden p-0.5 border border-emerald-200 flex justify-end">
+                    <div id="p2GripBar" class="h-full rounded-full bg-gradient-to-l from-emerald-700 via-emerald-500 to-lime-400 transition-all duration-300" style="width: 100%;"></div>
+                </div>
+                <!-- Alev (Saldırı) & Tıklanabilir Yeşil/Mavi Hare (Koruma Kalkanı) Hakları -->
+                <div class="flex flex-wrap items-center justify-between gap-1 mt-1.5">
+                    <div class="flex items-center gap-1">
+                        <span id="p2ActiveShieldTag" class="hidden text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border"></span>
+                        <button type="button" id="p2GreenHareBtn" class="hidden hare-btn btn-bounce bg-emerald-600 hover:bg-emerald-500 text-white border-2 border-emerald-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full green-flame-badge" title="Yeşil Hare Kalkanını Aç (10 HP)">
+                            🟢🛡️ <span id="p2GreenHareCount">0</span>
+                        </button>
+                        <button type="button" id="p2BlueHareBtn" class="hidden hare-btn btn-bounce bg-sky-600 hover:bg-sky-500 text-white border-2 border-sky-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full blue-flame-badge" title="Mavi Hare Kalkanını Aç (15 HP)">
+                            🔵🛡️ <span id="p2BlueHareCount">0</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1 text-[10px] sm:text-xs font-bold text-stone-600 ml-auto">
+                        <span id="p2GreenFlameBadge" class="hidden bg-emerald-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full green-flame-badge">💚 1.5X</span>
+                        <span id="p2BlueFlameBadge" class="hidden bg-sky-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full blue-flame-badge">🔥 2X</span>
+                        <span id="p2LastScore" class="bg-stone-100 px-1.5 py-0.5 rounded-md border border-stone-200">Son: -</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sıra ve Durum Bildirim Etiketi -->
+        <div class="flex justify-center">
+            <div id="turnBanner" class="glass-panel px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold text-stone-800 shadow-md flex items-center gap-2 border-amber-300">
+                <span id="turnDot" class="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
+                <span id="turnText">Sıra Noel Baba'da: Geriye Çek ve Nişan Al!</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Zamanlama Barı Arayüzü (Timing Bar) -->
+    <div id="timingContainer" class="hidden absolute bottom-5 sm:bottom-9 left-1/2 -translate-x-1/2 w-[92%] max-w-md z-20 pointer-events-none flex flex-col items-center gap-2">
+        <div class="glass-panel w-full rounded-3xl p-3 sm:p-4 border-2 border-amber-300 shadow-2xl">
+            <div class="flex justify-between items-center text-[11px] sm:text-xs font-extrabold mb-1.5 px-1">
+                <span class="text-rose-600">ZAYIF</span>
+                <span id="timingBonusLabel" class="text-emerald-800 bg-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400">
+                    TAM ORTA = 20 HASAR!
+                </span>
+                <span class="text-rose-600">ZAYIF</span>
+            </div>
+            <!-- Hareketli Bar Gövdesi -->
+            <div class="relative w-full h-9 sm:h-11 rounded-2xl overflow-hidden bg-stone-900 p-1 shadow-inner border-2 border-amber-400">
+                <div class="w-full h-full rounded-xl relative overflow-hidden"
+                     style="background: linear-gradient(90deg, #ef4444 0%, #f59e0b 26%, #10b981 44%, #fde047 50%, #10b981 56%, #f59e0b 74%, #ef4444 100%);">
+                    <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-1 bg-white shadow-[0_0_8px_#fff]"></div>
+                    <div class="absolute top-0 bottom-0 left-[44.5%] right-[44.5%] border-x-2 border-white/80 bg-white/25"></div>
+                </div>
+                <div id="timingCursor" class="absolute top-0.5 bottom-0.5 w-4 sm:w-5 -ml-2 sm:-ml-2.5 bg-white rounded-full border-4 border-stone-900 shadow-[0_0_14px_rgba(255,255,255,0.95)] flex items-center justify-center" style="left: 50%;">
+                    <div class="w-1.5 h-1.5 rounded-full bg-red-600"></div>
+                </div>
+            </div>
+            <div class="text-center mt-2">
+                <span class="inline-block bg-red-700 text-white text-xs sm:text-sm font-bold px-4 py-1 rounded-full animate-bounce border border-amber-300">
+                    🎄 DURDURMAK İÇİN EKRANA DOKUN!
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Başlangıç & Karakter Seçim Menüsü -->
+    <div id="startModal" class="absolute inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-stone-950/65 backdrop-blur-sm overflow-y-auto">
+        <div class="glass-panel w-full max-w-lg rounded-3xl p-4 sm:p-5 text-center border-4 border-amber-300 shadow-2xl my-auto">
+            <div class="inline-flex items-center gap-1.5 bg-red-100 text-red-800 px-3 py-0.5 rounded-full text-xs font-extrabold mb-1.5 border border-red-300">
+                <span>❄️ YILBAŞI ÖZEL VAKUM ARENASI 🎄</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 leading-tight mb-1">
+                Vakum Düellosu: <span class="text-red-600">Yılbaşı</span>
+            </h1>
+
+            <!-- Kurallar Özeti -->
+            <div class="bg-sky-50/90 border-2 border-sky-300 rounded-2xl p-2 mb-2.5 text-[11px] text-left text-stone-700 font-semibold leading-snug space-y-1">
+                <div>💚 <b>Yeşil Alev (1.5X) & Yeşil Hare 🛡️ (10 HP):</b> İki elde de en az <b>17</b> vurup toplamda <b>34–39</b> arası puan alınca kazanılır.</div>
+                <div>🔥 <b>Mavi Alev (2X) & Mavi Hare 🛡️ (15 HP):</b> Üst üste iki el <b>20 + 20 (40)</b> vurunca kazanılır.</div>
+                <div class="text-sky-800">🛡️ <b>Hareler (Koruma Kalkanı)</b> yukarıdaki panelde hak olarak belirir; rakip saldıracağı sırada tıklanarak aktif edilir!</div>
+            </div>
+
+            <!-- Kapsül Karakter Seçim Alanı -->
+            <div class="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-2.5 mb-2.5 text-left">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-extrabold text-red-800">1. Oyuncu Kapsülü:</span>
+                    <span id="p1SelectedLabel" class="text-xs font-extrabold text-red-700 bg-red-100 px-2 py-0.5 rounded-full">🎅 Noel Baba</span>
+                </div>
+                <div id="p1CharGrid" class="grid grid-cols-5 gap-1.5 mb-2.5"></div>
+
+                <div class="flex items-center justify-between mb-1.5 pt-2 border-t border-amber-200">
+                    <span class="text-xs font-extrabold text-emerald-800">2. Oyuncu / Rakip Kapsülü:</span>
+                    <span id="p2SelectedLabel" class="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">🧝 Elf</span>
+                </div>
+                <div id="p2CharGrid" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <!-- Bot Zorluk Seviyesi Seçimi (Easy / Medium / Hard) -->
+            <div class="bg-stone-100/90 border-2 border-amber-300 rounded-2xl p-2 mb-3">
+                <div class="text-[11px] font-extrabold text-stone-700 mb-1">🤖 Bot Zorluk Seviyesi (1P vs Bilgisayar):</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-diff="easy" class="diff-btn btn-bounce py-1.5 px-2 rounded-xl border-2 border-stone-300 bg-white text-stone-800 font-extrabold text-xs">
+                        Easy (≤10)
+                    </button>
+                    <button type="button" data-diff="medium" class="diff-btn selected-diff btn-bounce py-1.5 px-2 rounded-xl border-2 border-stone-300 bg-white text-stone-800 font-extrabold text-xs">
+                        Medium (10-15)
+                    </button>
+                    <button type="button" data-diff="hard" class="diff-btn btn-bounce py-1.5 px-2 rounded-xl border-2 border-stone-300 bg-white text-stone-800 font-extrabold text-xs">
+                        Hard (15-20)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Oyun Başlatma & Kayıtlı Oyuna Devam Etme Butonları -->
+            <div class="flex flex-col gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button id="btnModeCPU" class="btn-bounce w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-extrabold text-sm sm:text-base shadow-lg border-2 border-amber-200 flex items-center justify-center gap-1.5">
+                        <span>🤖 1P vs Bilgisayar</span>
+                    </button>
+                    <button id="btnMode2P" class="btn-bounce w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-sm sm:text-base shadow-lg border-2 border-amber-200 flex items-center justify-center gap-1.5">
+                        <span>👥 2 Oyuncu (Yan Yana)</span>
+                    </button>
+                </div>
+
+                <button id="btnLoadSaved" class="hidden btn-bounce w-full py-2 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 font-extrabold text-xs sm:text-sm shadow-md border-2 border-white flex flex-col items-center justify-center">
+                    <span>📂 Kayıtlı Oyuna Devam Et</span>
+                    <span id="savedMatchSummary" class="text-[11px] font-bold text-stone-800 opacity-90"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Oyun Sonu (Zafer / Devrilme) Ekranı -->
+    <div id="gameOverModal" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-stone-950/65 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-sm rounded-3xl p-6 sm:p-8 text-center border-4 border-amber-300 shadow-2xl">
+            <div id="winnerEmoji" class="text-5xl sm:text-6xl mb-2">🎄👑</div>
+            <h2 id="winnerTitle" class="text-2xl sm:text-3xl font-extrabold text-stone-900 mb-1">NOEL BABA KAZANDI!</h2>
+            <p id="winnerSubtitle" class="text-stone-600 text-xs sm:text-sm font-bold mb-6">
+                Rakibin vakumu koptu ve yılbaşı masasına devrildi!
+            </p>
+            <div class="flex flex-col gap-2.5">
+                <button id="btnRestart" class="btn-bounce w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-extrabold text-base sm:text-lg shadow-lg border-2 border-amber-200">
+                    🔄 Aynı Kapsüllerle Tekrar Oyna
+                </button>
+                <button id="btnMenu" class="btn-bounce w-full py-2.5 px-5 rounded-2xl bg-amber-100 text-stone-800 font-bold text-sm hover:bg-amber-200 border border-amber-300">
+                    🎅 Kapsül Değiştir / Ana Menü
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * MASAÜSTÜNDEKİ "noel combat" KLASÖRÜNDEN YÜKLENECEK GÖRSEL DOSYA ADLARI
+         * HTML dosyasını doğrudan "noel combat" klasörünün içine kaydedin.
+         * Dosya uzantıları .jpg veya .webp ise aşağıdan uzantıları güncelleyebilirsiniz.
+         */
+        const ASSET_PATHS = {
+            background: './noel ev.png',
+            santa: './santa.png',
+            elf: './elf.png',
+            reindeer: './geyik.png',
+            snowman: './kardan adam.png',
+            gingerbread: './kurabiye.png'
+        };
+
+        const loadedImages = {};
+
+        function loadGameAssets() {
+            Object.entries(ASSET_PATHS).forEach(([key, path]) => {
+                const img = new Image();
+                img.src = encodeURI(path);
+                loadedImages[key] = img;
+            });
+        }
+        loadGameAssets();
+
+        const SAVE_STORAGE_KEY = 'vakum_duellosu_yilbasi_save_v6';
+
+        // Karakter Kataloğu
+        const CHARACTER_DEFS = {
+            santa: {
+                id: 'santa',
+                name: 'Noel Baba',
+                emoji: '🎅',
+                bodyTop: '#ef4444',
+                bodyMid: '#dc2626',
+                bodyBot: '#991b1b'
+            },
+            snowman: {
+                id: 'snowman',
+                name: 'Kardan Adam',
+                emoji: '⛄',
+                bodyTop: '#ffffff',
+                bodyMid: '#f1f5f9',
+                bodyBot: '#cbd5e1'
+            },
+            reindeer: {
+                id: 'reindeer',
+                name: 'Ren Geyiği',
+                emoji: '🦌',
+                bodyTop: '#b45309',
+                bodyMid: '#92400e',
+                bodyBot: '#78350f'
+            },
+            elf: {
+                id: 'elf',
+                name: 'Elf',
+                emoji: '🧝',
+                bodyTop: '#22c55e',
+                bodyMid: '#16a34a',
+                bodyBot: '#15803d'
+            },
+            gingerbread: {
+                id: 'gingerbread',
+                name: 'Noel Kurabiyesi',
+                emoji: '🍪',
+                bodyTop: '#d97706',
+                bodyMid: '#b45309',
+                bodyBot: '#92400e'
+            }
+        };
+
+        let selectedCharP1 = 'santa';
+        let selectedCharP2 = 'elf';
+        let botDifficulty = 'medium';
+
+        // ==========================================
+        // 1. WEB AUDIO API SES SENTEZLEYİCİ
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.lastStretchTime = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playStretch(tensionRatio) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastStretchTime < 0.08) return;
+                this.lastStretchTime = now;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                const baseFreq = 145 + tensionRatio * 175;
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq + 40, now + 0.06);
+
+                gain.gain.setValueAtTime(0.07, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.07);
+            }
+
+            playSuctionPop(strong = false) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(strong ? 260 : 210, now);
+                osc.frequency.exponentialRampToValueAtTime(strong ? 780 : 560, now + 0.09);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+
+                gain.gain.setValueAtTime(strong ? 0.34 : 0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            playCollision(power, isSpecial = false) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isSpecial ? 'sawtooth' : 'square';
+                osc.frequency.setValueAtTime((isSpecial ? 240 : 190) + power * 110, now);
+                osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+
+                gain.gain.setValueAtTime(Math.min(0.45, 0.2 + power * 0.25), now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.24);
+
+                if (power > 0.85 || isSpecial) {
+                    const bell = this.ctx.createOscillator();
+                    const bGain = this.ctx.createGain();
+                    bell.type = 'sine';
+                    bell.frequency.setValueAtTime(isSpecial ? 1174.66 : 987.77, now);
+                    bell.frequency.exponentialRampToValueAtTime(1567.98, now + 0.18);
+                    bGain.gain.setValueAtTime(0.22, now);
+                    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    bell.connect(bGain);
+                    bGain.connect(this.ctx.destination);
+                    bell.start(now);
+                    bell.stop(now + 0.23);
+                }
+            }
+
+            playPowerActivate() {
+                if (this.muted || !this.ctx) return;
+                const freqs = [523.25, 783.99, 1046.50, 1318.51];
+                freqs.forEach((f, i) => {
+                    const now = this.ctx.currentTime + i * 0.06;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                });
+            }
+
+            playShieldBlock() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            }
+
+            playTick(accuracy) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440 + accuracy * 460, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playVictory() {
+                if (this.muted || !this.ctx) return;
+                const notes = [659.25, 659.25, 659.25, 659.25, 659.25, 659.25, 659.25, 783.99, 523.25, 587.33, 659.25];
+                const times = [0, 0.14, 0.28, 0.52, 0.66, 0.80, 1.04, 1.18, 1.32, 1.46, 1.60];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + times[idx];
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                });
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // ==========================================
+        // 2. OYUN DURUMU VE DOM REFERANSLARI
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const hudPanel = document.getElementById('hudPanel');
+        const p1GripBar = document.getElementById('p1GripBar');
+        const p2GripBar = document.getElementById('p2GripBar');
+        const p1GripText = document.getElementById('p1GripText');
+        const p2GripText = document.getElementById('p2GripText');
+        const p1NameLabel = document.getElementById('p1NameLabel');
+        const p2NameLabel = document.getElementById('p2NameLabel');
+        const p1IconBadge = document.getElementById('p1IconBadge');
+        const p2IconBadge = document.getElementById('p2IconBadge');
+        const p1LastScore = document.getElementById('p1LastScore');
+        const p2LastScore = document.getElementById('p2LastScore');
+
+        const p1GreenFlameBadge = document.getElementById('p1GreenFlameBadge');
+        const p1BlueFlameBadge = document.getElementById('p1BlueFlameBadge');
+        const p2GreenFlameBadge = document.getElementById('p2GreenFlameBadge');
+        const p2BlueFlameBadge = document.getElementById('p2BlueFlameBadge');
+
+        const p1GreenHareBtn = document.getElementById('p1GreenHareBtn');
+        const p1BlueHareBtn = document.getElementById('p1BlueHareBtn');
+        const p1GreenHareCount = document.getElementById('p1GreenHareCount');
+        const p1BlueHareCount = document.getElementById('p1BlueHareCount');
+        const p1ActiveShieldTag = document.getElementById('p1ActiveShieldTag');
+
+        const p2GreenHareBtn = document.getElementById('p2GreenHareBtn');
+        const p2BlueHareBtn = document.getElementById('p2BlueHareBtn');
+        const p2GreenHareCount = document.getElementById('p2GreenHareCount');
+        const p2BlueHareCount = document.getElementById('p2BlueHareCount');
+        const p2ActiveShieldTag = document.getElementById('p2ActiveShieldTag');
+
+        const turnText = document.getElementById('turnText');
+        const turnDot = document.getElementById('turnDot');
+        const timingContainer = document.getElementById('timingContainer');
+        const timingCursor = document.getElementById('timingCursor');
+        const timingBonusLabel = document.getElementById('timingBonusLabel');
+        const startModal = document.getElementById('startModal');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const btnLoadSaved = document.getElementById('btnLoadSaved');
+        const savedMatchSummary = document.getElementById('savedMatchSummary');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        let gameState = 'MENU';
+        let gameMode = 'CPU';
+        let currentTurn = 0;
+
+        let isDragging = false;
+        let dragStart = { x: 0, y: 0 };
+        let dragCurrent = { x: 0, y: 0 };
+        let aimAngle = 0;
+        let aimPullRatio = 0;
+
+        let timingPos = 0.5;
+        let timingDir = 1;
+        let timingSpeed = 1.25;
+        let lastShotPower = 0;
+        let lastShotAccuracy = 0;
+
+        let activeAttacker = null;
+        let activeDefender = null;
+        let proj = {
+            x: 0, y: 0,
+            vx: 0, vy: 0,
+            angle: 0,
+            vAngle: 0,
+            active: false,
+            hasHit: false,
+            returning: false,
+            returnTimer: 0,
+            flameType: 'none',
+            baseDamage: 0,
+            isBullseye: false
+        };
+
+        let particles = [];
+        let shockwaves = [];
+        let floatingTexts = [];
+        let snowflakes = [];
+        let fireplaceEmbers = [];
+        let screenShake = 0;
+        let animClock = 0;
+
+        let pendingNextTurn = false;
+        let pendingWinner = null;
+
+        let cpuTimer = 0;
+        let cpuPhase = 'IDLE';
+        let cpuTargetPull = 0.85;
+        let cpuTargetAngle = 0;
+        let cpuStopTarget = 0.5;
+        let cpuForcedDamage = null;
+
+        // ==========================================
+        // 3. OYUNCU KAPSÜL NESNELERİ
+        // ==========================================
+        const toys = [
+            {
+                id: 0,
+                charType: 'santa',
+                name: 'Noel Baba',
+                baseX: 0, baseY: 0,
+                x: 0, y: 0,
+                tiltAngle: 0,
+                angularVel: 0,
+                suctionAttached: true,
+                grip: 100,
+                lastBaseScore: null,
+                blueFlame: false,
+                greenFlame: false,
+                greenHareCharges: 0,
+                blueHareCharges: 0,
+                activeShieldType: 'none',
+                activeShieldHp: 0,
+                radius: 36,
+                height: 92,
+                knockedOut: false,
+                koX: 0, koY: 0, koVx: 0, koVy: 0, koAngle: 0, koVAngle: 0
+            },
+            {
+                id: 1,
+                charType: 'elf',
+                name: 'Elf',
+                baseX: 0, baseY: 0,
+                x: 0, y: 0,
+                tiltAngle: 0,
+                angularVel: 0,
+                suctionAttached: true,
+                grip: 100,
+                lastBaseScore: null,
+                blueFlame: false,
+                greenFlame: false,
+                greenHareCharges: 0,
+                blueHareCharges: 0,
+                activeShieldType: 'none',
+                activeShieldHp: 0,
+                radius: 36,
+                height: 92,
+                knockedOut: false,
+                koX: 0, koY: 0, koVx: 0, koVy: 0, koAngle: 0, koVAngle: 0
+            }
+        ];
+
+        function initAtmosphereParticles() {
+            snowflakes = [];
+            for (let i = 0; i < 42; i++) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: 1.8 + Math.random() * 2.5,
+                    speedY: 0.4 + Math.random() * 0.85,
+                    drift: Math.random() * Math.PI * 2
+                });
+            }
+            fireplaceEmbers = [];
+            for (let i = 0; i < 18; i++) {
+                fireplaceEmbers.push({
+                    x: width * 0.5 + (Math.random() - 0.5) * 80,
+                    y: height * 0.62 - Math.random() * 45,
+                    vy: 0.55 + Math.random() * 1.1,
+                    size: 1.6 + Math.random() * 2.4,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const isPortrait = height > width;
+            const scale = isPortrait ? Math.min(width / 420, 1.18) : Math.min(height / 520, 1.28);
+
+            const tableCenterY = height * 0.81;
+            const spacing = isPortrait ? width * 0.27 : Math.min(width * 0.24, 220);
+
+            toys[0].baseX = width * 0.5 - spacing;
+            toys[0].baseY = tableCenterY;
+            toys[0].radius = 36 * scale;
+            toys[0].height = 94 * scale;
+
+            toys[1].baseX = width * 0.5 + spacing;
+            toys[1].baseY = tableCenterY;
+            toys[1].radius = 36 * scale;
+            toys[1].height = 94 * scale;
+
+            if (!proj.active) {
+                toys[0].x = toys[0].baseX;
+                toys[0].y = toys[0].baseY;
+                toys[1].x = toys[1].baseX;
+                toys[1].y = toys[1].baseY;
+            }
+
+            if (snowflakes.length === 0) initAtmosphereParticles();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ==========================================
+        // 4. ARKA PLAN ("noel ev.png" + YEDEK ÇİZİM)
+        // ==========================================
+        function drawChristmasBackground() {
+            const bgImg = loadedImages.background;
+            if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+                // Resmi ekranı kaplayacak şekilde (object-fit: cover) çiz
+                const imgAspect = bgImg.naturalWidth / bgImg.naturalHeight;
+                const canvasAspect = width / height;
+                let drawW, drawH, offsetX, offsetY;
+
+                if (canvasAspect > imgAspect) {
+                    drawW = width;
+                    drawH = width / imgAspect;
+                    offsetX = 0;
+                    offsetY = (height - drawH) * 0.5;
+                } else {
+                    drawH = height;
+                    drawW = height * imgAspect;
+                    offsetX = (width - drawW) * 0.5;
+                    offsetY = 0;
+                }
+                ctx.drawImage(bgImg, offsetX, offsetY, drawW, drawH);
+
+                // Hafif kar parıltıları
+                ctx.save();
+                snowflakes.forEach(s => {
+                    ctx.fillStyle = 'rgba(255, 252, 240, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r * 0.85, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.restore();
+                return;
+            }
+
+            // Eğer görsel henüz yüklenmediyse sıcak şömineli salon fallback çizimi
+            const floorY = height * 0.68;
+            const centerX = width * 0.5;
+
+            const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+            wallGrad.addColorStop(0, '#7c2d12');
+            wallGrad.addColorStop(0.55, '#9a3412');
+            wallGrad.addColorStop(1, '#7c2d12');
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(0, 0, width, floorY);
+
+            const brickH = Math.max(20, Math.round(height * 0.036));
+            const brickW = brickH * 2.2;
+            ctx.strokeStyle = 'rgba(254, 215, 170, 0.24)';
+            ctx.lineWidth = 1.6;
+            for (let row = 0; row * brickH < floorY; row++) {
+                const y = row * brickH;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+
+                const offset = (row % 2) * (brickW * 0.5);
+                for (let x = -brickW + offset; x < width + brickW; x += brickW) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, Math.min(floorY, y + brickH));
+                    ctx.stroke();
+                }
+            }
+
+            const woodGrad = ctx.createLinearGradient(0, floorY, 0, height);
+            woodGrad.addColorStop(0, '#c27838');
+            woodGrad.addColorStop(0.5, '#a85d22');
+            woodGrad.addColorStop(1, '#7c3f11');
+            ctx.fillStyle = woodGrad;
+            ctx.fillRect(0, floorY, width, height - floorY);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            fireplaceEmbers.forEach(em => {
+                const alpha = 0.5 + 0.5 * Math.sin(animClock * 6 + em.phase);
+                ctx.fillStyle = `rgba(253, 224, 71, ${alpha * 0.8})`;
+                ctx.beginPath();
+                ctx.arc(em.x, em.y, em.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        function drawSuctionCup(ctx, baseX, baseY, topX, topY, radius, attached, gripRatio) {
+            ctx.save();
+
+            ctx.fillStyle = 'rgba(25, 10, 4, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(baseX, baseY + 6, radius * 0.88, radius * 0.28, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (!attached) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(baseX, baseY + 2, radius * 0.6, radius * 0.18, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                return;
+            }
+
+            const looseness = (1 - gripRatio) * 0.25;
+            const cupW = radius * (0.72 - looseness * 0.2);
+            const cupH = radius * 0.26;
+
+            const cupGrad = ctx.createLinearGradient(baseX - cupW, baseY - 12, baseX + cupW, baseY + 6);
+            cupGrad.addColorStop(0, '#e2e8f0');
+            cupGrad.addColorStop(0.45, '#ffffff');
+            cupGrad.addColorStop(1, '#cbd5e1');
+
+            ctx.fillStyle = cupGrad;
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+
+            ctx.beginPath();
+            ctx.moveTo(baseX - cupW, baseY + 3 - looseness * 6);
+            ctx.quadraticCurveTo(baseX, baseY + cupH + 4, baseX + cupW, baseY + 3 - looseness * 6);
+            ctx.lineTo(baseX + cupW * 0.32, baseY - 10);
+            ctx.lineTo(baseX - cupW * 0.32, baseY - 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            const neckW = radius * 0.24;
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = neckW * 2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(baseX, baseY - 8);
+            ctx.quadraticCurveTo(baseX + (topX - baseX) * 0.3, baseY - 12, topX, topY);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawSpecialAura(ctx, r, h, auraType) {
+            if (!auraType || auraType === 'none') return;
+            ctx.save();
+            const halfH = h * 0.5;
+            const pulse = Math.sin(animClock * 10) * 3;
+
+            const isShieldBlue = auraType === 'shield_blue';
+            const isShieldGreen = auraType === 'shield_green';
+            if (isShieldBlue || isShieldGreen) {
+                const colMain = isShieldBlue ? '56, 189, 248' : '74, 222, 128';
+                const shieldGrad = ctx.createRadialGradient(0, 0, r * 0.72, 0, 0, r * 1.95 + pulse);
+                shieldGrad.addColorStop(0, `rgba(${colMain}, 0.14)`);
+                shieldGrad.addColorStop(0.68, `rgba(${colMain}, 0.48)`);
+                shieldGrad.addColorStop(0.88, 'rgba(255, 255, 255, 0.85)');
+                shieldGrad.addColorStop(1, `rgba(${colMain}, 0)`);
+                ctx.fillStyle = shieldGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.62 + pulse, halfH * 1.38 + pulse, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = isShieldBlue ? '#38bdf8' : '#4ade80';
+                ctx.lineWidth = 4;
+                ctx.shadowColor = isShieldBlue ? '#0ea5e9' : '#22c55e';
+                ctx.shadowBlur = 16;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.36 + pulse * 0.4, halfH * 1.2 + pulse * 0.4, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.24, halfH * 1.12, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                return;
+            }
+
+            const isBlue = auraType === 'blue';
+            const auraGrad = ctx.createRadialGradient(0, 0, r * 0.6, 0, -6, r * 1.85 + pulse);
+            if (isBlue) {
+                auraGrad.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
+                auraGrad.addColorStop(0.55, 'rgba(2, 132, 199, 0.35)');
+                auraGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+            } else {
+                auraGrad.addColorStop(0, 'rgba(74, 222, 128, 0.65)');
+                auraGrad.addColorStop(0.55, 'rgba(22, 163, 74, 0.35)');
+                auraGrad.addColorStop(1, 'rgba(22, 163, 74, 0)');
+            }
+            ctx.fillStyle = auraGrad;
+            ctx.beginPath();
+            ctx.ellipse(0, -4, r * 1.65 + pulse, halfH * 1.45 + pulse, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const tongues = 7;
+            for (let i = 0; i < tongues; i++) {
+                const phase = animClock * 9 + i * 1.3;
+                const fx = Math.sin(i * 2.1) * (r * 0.85);
+                const fy = -halfH * 0.5 - ((phase % 1) * 26);
+                const fr = (1 - (phase % 1)) * (r * 0.28);
+
+                ctx.fillStyle = isBlue
+                    ? (i % 2 === 0 ? 'rgba(125, 211, 252, 0.85)' : 'rgba(14, 165, 233, 0.8)')
+                    : (i % 2 === 0 ? 'rgba(134, 239, 172, 0.85)' : 'rgba(34, 197, 94, 0.8)');
+                ctx.beginPath();
+                ctx.arc(fx, fy, Math.max(1, fr), 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawCapsuleCharacter(ctx, charType, r, h, showLooseCup, auraType = 'none') {
+            const halfH = h * 0.5;
+
+            if (auraType && auraType !== 'none') {
+                drawSpecialAura(ctx, r, h, auraType);
+            }
+
+            if (showLooseCup) {
+                ctx.save();
+                ctx.translate(0, halfH + 4);
+                ctx.fillStyle = '#f8fafc';
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(-r * 0.22, -4, r * 0.44, 12);
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.65, 14);
+                ctx.quadraticCurveTo(0, 19, r * 0.65, 14);
+                ctx.lineTo(r * 0.24, 6);
+                ctx.lineTo(-r * 0.24, 6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Yerel "noel combat" klasöründeki orijinal kapsül PNG dosyasını birebir çiz
+            const img = loadedImages[charType];
+            if (img && img.complete && img.naturalWidth > 0) {
+                const targetH = h * 1.15;
+                const aspect = img.naturalWidth / img.naturalHeight;
+                const targetW = targetH * aspect;
+                ctx.drawImage(img, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+                return;
+            }
+
+            // Görsel henüz yüklenmediyse yedek basit kapsül çizimi
+            const def = CHARACTER_DEFS[charType] || CHARACTER_DEFS.santa;
+            const bodyGrad = ctx.createLinearGradient(-r, -halfH, r, halfH);
+            bodyGrad.addColorStop(0, def.bodyTop);
+            bodyGrad.addColorStop(0.55, def.bodyMid);
+            bodyGrad.addColorStop(1, def.bodyBot);
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.roundRect(-r, -halfH, r * 2, h, r);
+            ctx.fill();
+
+            ctx.font = `${Math.round(r * 1.1)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(def.emoji, 0, 0);
+        }
+
+        // ==========================================
+        // 5. GÖRSEL EFEKTLER
+        // ==========================================
+        function spawnBurst(x, y, color, count = 16, speedScale = 1) {
+            for (let i = 0; i < count; i++) {
+                const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const spd = (2 + Math.random() * 6) * speedScale;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 1.5,
+                    size: 3 + Math.random() * 5,
+                    color,
+                    alpha: 1,
+                    decay: 0.022 + Math.random() * 0.018
+                });
+            }
+        }
+
+        function spawnShockwave(x, y, color, maxRadius = 110) {
+            shockwaves.push({
+                x, y,
+                radius: 12,
+                maxRadius,
+                color,
+                alpha: 0.9
+            });
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ffffff') {
+            floatingTexts.push({
+                x, y,
+                vy: -1.6,
+                text,
+                color,
+                alpha: 1
+            });
+        }
+
+        function getActiveAuraType(toy) {
+            if (toy.activeShieldHp > 0) {
+                return toy.activeShieldType === 'blue' ? 'shield_blue' : 'shield_green';
+            }
+            if (toy.blueFlame) return 'blue';
+            if (toy.greenFlame) return 'green';
+            return 'none';
+        }
+
+        // ==========================================
+        // 6. HARE (KORUMA KALKANI) AKTİVASYONU
+        // ==========================================
+        function activateHareShield(playerIdx, colorType) {
+            if (gameState === 'MENU' || gameState === 'GAMEOVER') return;
+            sound.init();
+            const toy = toys[playerIdx];
+
+            if (toy.activeShieldHp > 0) {
+                showToast(`${toy.name}'nin kalkanı zaten açık!`);
+                return;
+            }
+
+            if (colorType === 'green') {
+                if (toy.greenHareCharges <= 0) return;
+                toy.greenHareCharges -= 1;
+                toy.activeShieldType = 'green';
+                toy.activeShieldHp = 10;
+                sound.playPowerActivate();
+                spawnBurst(toy.x, toy.y - 36, '#4ade80', 26, 1.2);
+                spawnShockwave(toy.x, toy.y - 36, '#4ade80', 130);
+                spawnFloatingText(toy.x, toy.y - 98, '🟢🛡️ YEŞİL HARE AÇILDI! (10 HP)', '#4ade80');
+            } else if (colorType === 'blue') {
+                if (toy.blueHareCharges <= 0) return;
+                toy.blueHareCharges -= 1;
+                toy.activeShieldType = 'blue';
+                toy.activeShieldHp = 15;
+                sound.playPowerActivate();
+                spawnBurst(toy.x, toy.y - 36, '#38bdf8', 30, 1.3);
+                spawnShockwave(toy.x, toy.y - 36, '#38bdf8', 145);
+                spawnFloatingText(toy.x, toy.y - 98, '🔵🛡️ MAVİ HARE AÇILDI! (15 HP)', '#38bdf8');
+            }
+            updateHUD();
+            saveGameState(false);
+        }
+
+        // ==========================================
+        // 7. OYUN KAYDETME & YÜKLEME
+        // ==========================================
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2200);
+        }
+
+        function saveGameState(manual = false) {
+            if (gameState === 'GAMEOVER' || gameState === 'MENU') return;
+            const saveData = {
+                timestamp: Date.now(),
+                gameMode,
+                botDifficulty,
+                currentTurn,
+                toys: toys.map(t => ({
+                    charType: t.charType,
+                    name: t.name,
+                    grip: t.grip,
+                    lastBaseScore: t.lastBaseScore,
+                    blueFlame: t.blueFlame,
+                    greenFlame: t.greenFlame,
+                    greenHareCharges: t.greenHareCharges,
+                    blueHareCharges: t.blueHareCharges,
+                    activeShieldType: t.activeShieldType,
+                    activeShieldHp: t.activeShieldHp
+                }))
+            };
+            try {
+                localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(saveData));
+                if (manual) showToast('Oyun Kaydedildi!');
+            } catch (err) {
+                if (manual) showToast('Kayıt yapılamadı!');
+            }
+        }
+
+        function clearSavedGame() {
+            try { localStorage.removeItem(SAVE_STORAGE_KEY); } catch (e) {}
+        }
+
+        function checkSavedGameOnMenu() {
+            try {
+                const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+                if (!raw) {
+                    btnLoadSaved.classList.add('hidden');
+                    return;
+                }
+                const data = JSON.parse(raw);
+                if (!data || !data.toys || data.toys.length < 2) {
+                    btnLoadSaved.classList.add('hidden');
+                    return;
+                }
+                const c1 = CHARACTER_DEFS[data.toys[0].charType] || CHARACTER_DEFS.santa;
+                const c2 = CHARACTER_DEFS[data.toys[1].charType] || CHARACTER_DEFS.elf;
+                const modeLabel = data.gameMode === 'CPU' ? `1P vs CPU (${(data.botDifficulty || 'medium').toUpperCase()})` : '2P';
+                savedMatchSummary.textContent = `${c1.emoji} ${data.toys[0].grip} HP  vs  ${c2.emoji} ${data.toys[1].grip} HP (${modeLabel})`;
+                btnLoadSaved.classList.remove('hidden');
+            } catch (e) {
+                btnLoadSaved.classList.add('hidden');
+            }
+        }
+
+        function loadSavedGame() {
+            try {
+                const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                sound.init();
+
+                gameMode = data.gameMode || 'CPU';
+                botDifficulty = data.botDifficulty || 'medium';
+                currentTurn = data.currentTurn || 0;
+                selectedCharP1 = data.toys[0].charType;
+                selectedCharP2 = data.toys[1].charType;
+
+                toys.forEach((t, idx) => {
+                    const s = data.toys[idx];
+                    const def = CHARACTER_DEFS[s.charType] || CHARACTER_DEFS.santa;
+                    t.charType = def.id;
+                    t.name = def.name;
+                    t.grip = s.grip;
+                    t.lastBaseScore = s.lastBaseScore ?? null;
+                    t.blueFlame = !!s.blueFlame;
+                    t.greenFlame = !!s.greenFlame;
+                    t.greenHareCharges = s.greenHareCharges || 0;
+                    t.blueHareCharges = s.blueHareCharges || 0;
+                    t.activeShieldType = s.activeShieldType || 'none';
+                    t.activeShieldHp = s.activeShieldHp || 0;
+                    t.suctionAttached = true;
+                    t.tiltAngle = 0;
+                    t.angularVel = 0;
+                    t.knockedOut = false;
+                    t.x = t.baseX;
+                    t.y = t.baseY;
+                });
+
+                particles = [];
+                shockwaves = [];
+                floatingTexts = [];
+                proj.active = false;
+                gameState = 'AIMING';
+
+                startModal.classList.add('hidden');
+                gameOverModal.classList.add('hidden');
+                timingContainer.classList.add('hidden');
+                hudPanel.classList.remove('hidden');
+
+                resizeCanvas();
+                updateHUD();
+
+                if (currentTurn === 1 && gameMode === 'CPU') {
+                    setTurnBanner(`Bilgisayar (${toys[1].name}) Nişan Alıyor...`, 'bg-emerald-500');
+                    startCPUTurn();
+                } else {
+                    setTurnBanner(`Sıra ${toys[currentTurn].name}'da: Geriye Çek!`, currentTurn === 0 ? 'bg-red-600' : 'bg-emerald-600');
+                }
+                showToast('Kayıtlı Oyun Yüklendi!');
+            } catch (e) {
+                showToast('Kayıt dosyası okunamadı.');
+            }
+        }
+
+        // ==========================================
+        // 8. HUD GÜNCELLEME & OYUN AKIŞI
+        // ==========================================
+        function updateHUD() {
+            const t1 = toys[0];
+            const t2 = toys[1];
+            const def1 = CHARACTER_DEFS[t1.charType];
+            const def2 = CHARACTER_DEFS[t2.charType];
+
+            p1NameLabel.textContent = `1P ${def1.name.toUpperCase()}`;
+            p1IconBadge.textContent = def1.emoji;
+            p1GripBar.style.width = `${Math.max(0, Math.round(t1.grip))}%`;
+            p1GripText.textContent = `${Math.max(0, Math.round(t1.grip))} HP`;
+            p1LastScore.textContent = t1.lastBaseScore !== null ? `Son: ${t1.lastBaseScore}` : 'Son: -';
+
+            p2NameLabel.textContent = gameMode === 'CPU' ? `${def2.name.toUpperCase()} (${botDifficulty.toUpperCase()})` : `2P ${def2.name.toUpperCase()}`;
+            p2IconBadge.textContent = def2.emoji;
+            p2GripBar.style.width = `${Math.max(0, Math.round(t2.grip))}%`;
+            p2GripText.textContent = `${Math.max(0, Math.round(t2.grip))} HP`;
+            p2LastScore.textContent = t2.lastBaseScore !== null ? `Son: ${t2.lastBaseScore}` : 'Son: -';
+
+            p1GreenFlameBadge.classList.toggle('hidden', !t1.greenFlame);
+            p1BlueFlameBadge.classList.toggle('hidden', !t1.blueFlame);
+            p2GreenFlameBadge.classList.toggle('hidden', !t2.greenFlame);
+            p2BlueFlameBadge.classList.toggle('hidden', !t2.blueFlame);
+
+            p1GreenHareBtn.classList.toggle('hidden', t1.greenHareCharges <= 0);
+            p1GreenHareCount.textContent = t1.greenHareCharges;
+            p1BlueHareBtn.classList.toggle('hidden', t1.blueHareCharges <= 0);
+            p1BlueHareCount.textContent = t1.blueHareCharges;
+
+            p2GreenHareBtn.classList.toggle('hidden', t2.greenHareCharges <= 0);
+            p2GreenHareCount.textContent = t2.greenHareCharges;
+            p2BlueHareBtn.classList.toggle('hidden', t2.blueHareCharges <= 0);
+            p2BlueHareCount.textContent = t2.blueHareCharges;
+
+            if (t1.activeShieldHp > 0) {
+                p1ActiveShieldTag.classList.remove('hidden');
+                p1ActiveShieldTag.textContent = t1.activeShieldType === 'blue' ? `🔵 ${t1.activeShieldHp} HP` : `🟢 ${t1.activeShieldHp} HP`;
+                p1ActiveShieldTag.className = t1.activeShieldType === 'blue'
+                    ? 'bg-sky-100 text-sky-900 border border-sky-400 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full'
+                    : 'bg-emerald-100 text-emerald-900 border border-emerald-400 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full';
+            } else {
+                p1ActiveShieldTag.classList.add('hidden');
+            }
+
+            if (t2.activeShieldHp > 0) {
+                p2ActiveShieldTag.classList.remove('hidden');
+                p2ActiveShieldTag.textContent = t2.activeShieldType === 'blue' ? `🔵 ${t2.activeShieldHp} HP` : `🟢 ${t2.activeShieldHp} HP`;
+                p2ActiveShieldTag.className = t2.activeShieldType === 'blue'
+                    ? 'bg-sky-100 text-sky-900 border border-sky-400 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full'
+                    : 'bg-emerald-100 text-emerald-900 border border-emerald-400 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full';
+            } else {
+                p2ActiveShieldTag.classList.add('hidden');
+            }
+        }
+
+        function setTurnBanner(text, colorClass) {
+            turnText.textContent = text;
+            turnDot.className = `w-2.5 h-2.5 rounded-full animate-ping ${colorClass}`;
+        }
+
+        function startGame(mode) {
+            sound.init();
+            gameMode = mode;
+
+            const chosenTypes = [selectedCharP1, selectedCharP2];
+
+            toys.forEach((t, idx) => {
+                const def = CHARACTER_DEFS[chosenTypes[idx]];
+                t.charType = def.id;
+                t.name = def.name;
+                t.grip = 100;
+                t.lastBaseScore = null;
+                t.blueFlame = false;
+                t.greenFlame = false;
+                t.greenHareCharges = 0;
+                t.blueHareCharges = 0;
+                t.activeShieldType = 'none';
+                t.activeShieldHp = 0;
+                t.suctionAttached = true;
+                t.tiltAngle = 0;
+                t.angularVel = 0;
+                t.knockedOut = false;
+                t.x = t.baseX;
+                t.y = t.baseY;
+            });
+
+            particles = [];
+            shockwaves = [];
+            floatingTexts = [];
+            proj.active = false;
+            currentTurn = 0;
+            gameState = 'AIMING';
+
+            startModal.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+            timingContainer.classList.add('hidden');
+            hudPanel.classList.remove('hidden');
+
+            resizeCanvas();
+            updateHUD();
+            saveGameState(false);
+            setTurnBanner(`Sıra ${toys[0].name}'da: Geriye Çek ve Bırak!`, 'bg-red-600');
+        }
+
+        function nextTurn() {
+            currentTurn = currentTurn === 0 ? 1 : 0;
+            isDragging = false;
+            aimPullRatio = 0;
+            proj.active = false;
+
+            saveGameState(false);
+
+            const activeToy = toys[currentTurn];
+            let statusExtra = '';
+            if (activeToy.blueFlame) statusExtra = ' 🔥 (2X MAVİ ALEV!)';
+            else if (activeToy.greenFlame) statusExtra = ' 💚 (1.5X YEŞİL ALEV!)';
+
+            if (currentTurn === 0) {
+                gameState = 'AIMING';
+                setTurnBanner(`Sıra ${activeToy.name}'da${statusExtra}: Geriye Çek!`, 'bg-red-600');
+            } else {
+                if (gameMode === 'CPU') {
+                    gameState = 'AIMING';
+                    setTurnBanner(`Bilgisayar (${activeToy.name})${statusExtra} Nişan Alıyor...`, 'bg-emerald-600');
+                    startCPUTurn();
+                } else {
+                    gameState = 'AIMING';
+                    setTurnBanner(`Sıra 2P ${activeToy.name}'da${statusExtra}: Geriye Çek!`, 'bg-emerald-600');
+                }
+            }
+        }
+
+        function startCPUTurn() {
+            cpuPhase = 'PULLING';
+            cpuTimer = 0;
+            const attacker = toys[1];
+            const defender = toys[0];
+            const baseAng = Math.atan2(defender.baseY - attacker.baseY, defender.baseX - attacker.baseX);
+
+            if (attacker.activeShieldHp === 0) {
+                if (attacker.blueHareCharges > 0 && Math.random() < 0.65) {
+                    activateHareShield(1, 'blue');
+                } else if (attacker.greenHareCharges > 0 && Math.random() < 0.6) {
+                    activateHareShield(1, 'green');
+                }
+            }
+
+            let minDmg = 10, maxDmg = 15;
+            if (botDifficulty === 'easy') { minDmg = 5; maxDmg = 10; }
+            else if (botDifficulty === 'medium') { minDmg = 10; maxDmg = 15; }
+            else if (botDifficulty === 'hard') { minDmg = 15; maxDmg = 20; }
+
+            cpuForcedDamage = Math.floor(minDmg + Math.random() * (maxDmg - minDmg + 1));
+            const accApprox = cpuForcedDamage / 20;
+            const offset = (1 - accApprox) * 0.45 * (Math.random() < 0.5 ? -1 : 1);
+            cpuStopTarget = Math.max(0.05, Math.min(0.95, 0.5 + offset));
+
+            cpuTargetAngle = baseAng + (Math.random() - 0.5) * 0.08;
+            cpuTargetPull = 0.78 + Math.random() * 0.18;
+        }
+
+        function enterTimingPhase() {
+            gameState = 'TIMING';
+            timingPos = Math.random() < 0.5 ? 0.14 : 0.86;
+            timingDir = timingPos < 0.5 ? 1 : -1;
+            timingSpeed = 1.25;
+
+            const activeToy = toys[currentTurn];
+            if (activeToy.blueFlame) {
+                timingBonusLabel.textContent = '🔥 MAVİ ALEV: TAM ORTA = 40 HASAR!';
+            } else if (activeToy.greenFlame) {
+                timingBonusLabel.textContent = '💚 YEŞİL ALEV: TAM ORTA = 30 HASAR (1.5X)!';
+            } else {
+                timingBonusLabel.textContent = 'TAM ORTA = 20 HASAR!';
+            }
+
+            timingContainer.classList.remove('hidden');
+            setTurnBanner("Bar Tam Ortadayken Ekrana Dokun!", 'bg-amber-500');
+        }
+
+        function lockTimingAndLaunch(overrideDamage = null) {
+            if (gameState !== 'TIMING') return;
+
+            timingContainer.classList.add('hidden');
+
+            const distFromCenter = Math.abs(timingPos - 0.5);
+            const accuracy = Math.max(0.15, 1 - distFromCenter * 1.85);
+            const power = Math.min(1, aimPullRatio * 0.35 + accuracy * 0.68);
+
+            let baseDamage;
+            let isBullseye = false;
+
+            if (overrideDamage !== null) {
+                baseDamage = overrideDamage;
+                isBullseye = baseDamage === 20;
+            } else {
+                isBullseye = distFromCenter <= 0.058 && aimPullRatio >= 0.55;
+                baseDamage = isBullseye ? 20 : Math.max(4, Math.min(19, Math.round(power * 20)));
+            }
+
+            const attacker = toys[currentTurn];
+            const defender = toys[currentTurn === 0 ? 1 : 0];
+
+            let activeFlame = 'none';
+            if (attacker.blueFlame) activeFlame = 'blue';
+            else if (attacker.greenFlame) activeFlame = 'green';
+
+            lastShotPower = overrideDamage !== null ? (baseDamage / 20) : power;
+            lastShotAccuracy = overrideDamage !== null ? (baseDamage / 20) : accuracy;
+
+            sound.playTick(lastShotAccuracy);
+            sound.playSuctionPop(isBullseye || activeFlame !== 'none');
+
+            const maxSpread = overrideDamage !== null ? 0.08 : 0.44;
+            const spreadSign = timingPos < 0.5 ? -1 : 1;
+            const deviation = isBullseye ? 0 : (1 - lastShotAccuracy) * maxSpread * spreadSign;
+            const finalAngle = aimAngle + deviation;
+
+            attacker.suctionAttached = false;
+            attacker.tiltAngle = 0;
+
+            const burstCol = activeFlame === 'blue' ? '#38bdf8' : (activeFlame === 'green' ? '#4ade80' : '#ffffff');
+            spawnBurst(attacker.baseX, attacker.baseY - 6, burstCol, 15, 0.9);
+            spawnShockwave(attacker.baseX, attacker.baseY - 6, burstCol, 70);
+
+            if (activeFlame === 'blue') {
+                spawnFloatingText(attacker.baseX, attacker.baseY - 75, '🔥 MAVİ ALEV ATIŞI! (2X)', '#38bdf8');
+            } else if (activeFlame === 'green') {
+                spawnFloatingText(attacker.baseX, attacker.baseY - 75, '💚 YEŞİL ALEV ATIŞI! (1.5X)', '#4ade80');
+            } else if (isBullseye) {
+                spawnFloatingText(attacker.baseX, attacker.baseY - 70, 'TAM İSABET! (20)', '#fde047');
+            } else if (lastShotAccuracy < 0.45 && overrideDamage === null) {
+                spawnFloatingText(attacker.baseX, attacker.baseY - 65, 'SAPTI!', '#f87171');
+            }
+
+            const launchSpeed = (11.5 + lastShotPower * 14.5) * (width / 420 > 1.3 ? 1.25 : 1);
+
+            activeAttacker = attacker;
+            activeDefender = defender;
+
+            proj.baseDamage = baseDamage;
+            proj.isBullseye = isBullseye;
+            proj.flameType = activeFlame;
+
+            proj.active = true;
+            proj.hasHit = false;
+            proj.returning = false;
+            proj.returnTimer = 0;
+            proj.x = attacker.x;
+            proj.y = attacker.y;
+            proj.vx = Math.cos(finalAngle) * launchSpeed;
+            proj.vy = Math.sin(finalAngle) * launchSpeed;
+            proj.angle = finalAngle + Math.PI * 0.5;
+            proj.vAngle = (currentTurn === 0 ? 1 : -1) * (0.08 + lastShotPower * 0.14);
+
+            gameState = 'LAUNCHING';
+            setTurnBanner("Fırlatıldı!", 'bg-red-600');
+        }
+
+        // ==========================================
+        // 9. DOKUNMATİK VE FARE ETKİLEŞİMLERİ
+        // ==========================================
+        function getPointerPos(e) {
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function handlePointerDown(e) {
+            if (e.target.closest('button')) return;
+            sound.init();
+
+            if (gameState === 'TIMING') {
+                if (gameMode === 'CPU' && currentTurn === 1) return;
+                lockTimingAndLaunch();
+                return;
+            }
+
+            if (gameState === 'AIMING') {
+                if (gameMode === 'CPU' && currentTurn === 1) return;
+
+                const pos = getPointerPos(e);
+                const attacker = toys[currentTurn];
+                const dist = Math.hypot(pos.x - attacker.baseX, pos.y - attacker.baseY);
+                const isOwnSide = currentTurn === 0 ? pos.x < width * 0.55 : pos.x > width * 0.45;
+
+                if (dist < attacker.radius * 3.2 || isOwnSide) {
+                    isDragging = true;
+                    dragStart = { x: pos.x, y: pos.y };
+                    dragCurrent = { x: pos.x, y: pos.y };
+                }
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (!isDragging || gameState !== 'AIMING') return;
+            const pos = getPointerPos(e);
+            dragCurrent = { x: pos.x, y: pos.y };
+
+            const attacker = toys[currentTurn];
+            const defender = toys[currentTurn === 0 ? 1 : 0];
+
+            const pullDx = dragStart.x - dragCurrent.x;
+            const pullDy = dragStart.y - dragCurrent.y;
+            const pullDist = Math.hypot(pullDx, pullDy);
+            const maxPull = Math.min(width, height) * 0.24;
+
+            aimPullRatio = Math.min(1, pullDist / maxPull);
+
+            if (pullDist > 8) {
+                aimAngle = Math.atan2(pullDy, pullDx);
+                sound.playStretch(aimPullRatio);
+
+                const stretchDist = aimPullRatio * attacker.radius * 1.1;
+                attacker.x = attacker.baseX - Math.cos(aimAngle) * stretchDist;
+                attacker.y = attacker.baseY - Math.sin(aimAngle) * stretchDist * 0.5;
+                attacker.tiltAngle = -Math.cos(aimAngle) * aimPullRatio * 0.55;
+            } else {
+                aimAngle = Math.atan2(defender.baseY - attacker.baseY, defender.baseX - attacker.baseX);
+                attacker.x = attacker.baseX;
+                attacker.y = attacker.baseY;
+                attacker.tiltAngle = 0;
+            }
+        }
+
+        function handlePointerUp() {
+            if (!isDragging || gameState !== 'AIMING') return;
+            isDragging = false;
+
+            const attacker = toys[currentTurn];
+            if (aimPullRatio < 0.18) {
+                aimPullRatio = 0;
+                attacker.x = attacker.baseX;
+                attacker.y = attacker.baseY;
+                attacker.tiltAngle = 0;
+                return;
+            }
+
+            enterTimingPhase();
+        }
+
+        canvas.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+
+        canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            if (isDragging) e.preventDefault();
+            handlePointerMove(e);
+        }, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // ==========================================
+        // 10. FİZİK GÜNCELLEME DÖNGÜSÜ
+        // ==========================================
+        let lastTime = performance.now();
+
+        function update(dt) {
+            animClock += dt;
+
+            snowflakes.forEach(s => {
+                s.y += s.speedY;
+                s.x += Math.sin(animClock * 1.5 + s.drift) * 0.35;
+                if (s.y > height) {
+                    s.y = -5;
+                    s.x = Math.random() * width;
+                }
+            });
+
+            fireplaceEmbers.forEach(em => {
+                em.y -= em.vy;
+                em.x += Math.sin(animClock * 4 + em.phase) * 0.4;
+                if (em.y < height * 0.45) {
+                    em.y = height * 0.65;
+                    em.x = width * 0.5 + (Math.random() - 0.5) * 80;
+                }
+            });
+
+            if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 38);
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.16;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const s = shockwaves[i];
+                s.radius += (s.maxRadius - s.radius) * 0.18;
+                s.alpha -= 0.045;
+                if (s.alpha <= 0) shockwaves.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const f = floatingTexts[i];
+                f.y += f.vy;
+                f.alpha -= 0.016;
+                if (f.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+
+            toys.forEach(t => {
+                if (t.knockedOut) {
+                    t.koX += t.koVx;
+                    t.koY += t.koVy;
+                    t.koVy += 0.45;
+                    t.koAngle += t.koVAngle;
+
+                    const floorY = t.baseY + 28;
+                    if (t.koY > floorY) {
+                        t.koY = floorY;
+                        t.koVy *= -0.35;
+                        t.koVx *= 0.72;
+                        t.koVAngle *= 0.6;
+                    }
+                } else if (!proj.active || activeAttacker !== t) {
+                    if (!isDragging || toys[currentTurn] !== t) {
+                        const springK = 28;
+                        const damping = 0.84;
+                        t.angularVel += -t.tiltAngle * springK * dt;
+                        t.angularVel *= damping;
+                        t.tiltAngle += t.angularVel * dt;
+                        t.x += (t.baseX - t.x) * 0.2;
+                        t.y += (t.baseY - t.y) * 0.2;
+                    }
+                }
+            });
+
+            if (gameMode === 'CPU' && currentTurn === 1) {
+                if (gameState === 'AIMING' && cpuPhase === 'PULLING') {
+                    cpuTimer += dt;
+                    const progress = Math.min(1, cpuTimer / 0.85);
+                    aimPullRatio = progress * cpuTargetPull;
+                    aimAngle = cpuTargetAngle;
+
+                    const attacker = toys[1];
+                    const stretchDist = aimPullRatio * attacker.radius * 1.1;
+                    attacker.x = attacker.baseX - Math.cos(aimAngle) * stretchDist;
+                    attacker.y = attacker.baseY - Math.sin(aimAngle) * stretchDist * 0.5;
+                    attacker.tiltAngle = -Math.cos(aimAngle) * aimPullRatio * 0.55;
+
+                    if (progress >= 1) {
+                        cpuPhase = 'TIMING';
+                        cpuTimer = 0;
+                        enterTimingPhase();
+                    }
+                } else if (gameState === 'TIMING' && cpuPhase === 'TIMING') {
+                    cpuTimer += dt;
+                    if (cpuTimer > 1.2 && Math.abs(timingPos - cpuStopTarget) < 0.065) {
+                        cpuPhase = 'IDLE';
+                        lockTimingAndLaunch(cpuForcedDamage);
+                    }
+                }
+            }
+
+            if (gameState === 'TIMING') {
+                timingPos += timingDir * timingSpeed * dt;
+                if (timingPos >= 1) {
+                    timingPos = 1;
+                    timingDir = -1;
+                    timingSpeed = Math.min(3.8, timingSpeed + 0.34);
+                } else if (timingPos <= 0) {
+                    timingPos = 0;
+                    timingDir = 1;
+                    timingSpeed = Math.min(3.8, timingSpeed + 0.34);
+                }
+                timingCursor.style.left = `${timingPos * 100}%`;
+            }
+
+            if (gameState === 'LAUNCHING' && proj.active) {
+                proj.x += proj.vx;
+                proj.y += proj.vy;
+                proj.angle += proj.vAngle;
+
+                proj.vx *= 0.992;
+                proj.vy *= 0.992;
+
+                if (proj.flameType !== 'none' && Math.random() < 0.75) {
+                    const isBlue = proj.flameType === 'blue';
+                    particles.push({
+                        x: proj.x + (Math.random() - 0.5) * 18,
+                        y: proj.y - activeAttacker.height * 0.4 + (Math.random() - 0.5) * 18,
+                        vx: -proj.vx * 0.15 + (Math.random() - 0.5) * 2,
+                        vy: -proj.vy * 0.15 - 1,
+                        size: 4 + Math.random() * 5,
+                        color: isBlue
+                            ? (Math.random() < 0.5 ? '#0ea5e9' : '#bae6fd')
+                            : (Math.random() < 0.5 ? '#22c55e' : '#bbf7d0'),
+                        alpha: 0.95,
+                        decay: 0.04
+                    });
+                }
+
+                if (!proj.hasHit && !activeDefender.knockedOut) {
+                    const dist = Math.hypot(proj.x - activeDefender.x, proj.y - activeDefender.y);
+                    const hitDist = activeAttacker.radius + activeDefender.radius * 0.92;
+                    if (dist <= hitDist) {
+                        proj.hasHit = true;
+                        handleCapsuleCollision();
+                    }
+                }
+
+                if (proj.hasHit || proj.x < -80 || proj.x > width + 80 || proj.y < -80 || proj.y > height + 80) {
+                    if (!proj.hasHit && !proj.returning) {
+                        proj.returning = true;
+                        activeAttacker.lastBaseScore = 0;
+                        activeAttacker.blueFlame = false;
+                        activeAttacker.greenFlame = false;
+                        pendingWinner = null;
+                        pendingNextTurn = true;
+                        updateHUD();
+                        spawnFloatingText(
+                            Math.min(Math.max(proj.x, 80), width - 80),
+                            Math.min(Math.max(proj.y, 120), height - 120),
+                            'ISKADI!',
+                            '#f87171'
+                        );
+                    }
+
+                    proj.returnTimer += dt;
+                    const waitDuration = pendingWinner ? 1.15 : 0.72;
+                    if (proj.returnTimer > waitDuration) {
+                        proj.active = false;
+                        activeAttacker.suctionAttached = true;
+                        activeAttacker.x = activeAttacker.baseX;
+                        activeAttacker.y = activeAttacker.baseY;
+                        activeAttacker.tiltAngle = (currentTurn === 0 ? -1 : 1) * 0.25;
+                        sound.playSuctionPop(false);
+                        spawnBurst(activeAttacker.baseX, activeAttacker.baseY - 4, '#ffffff', 8, 0.5);
+                        completeTurnTransition();
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // 11. ÇARPIŞMA, ALEVLER & HARE KURALLARI
+        // ==========================================
+        function handleCapsuleCollision() {
+            const power = lastShotPower;
+            const flameUsed = proj.flameType;
+            const baseDmg = proj.baseDamage;
+
+            let multiplier = 1;
+            if (flameUsed === 'blue') multiplier = 2;
+            else if (flameUsed === 'green') multiplier = 1.5;
+
+            let incomingDamage = Math.round(baseDmg * multiplier);
+
+            // Aktif Hare (Koruma Kalkanı) varsa gelen hasarı emer!
+            let absorbedByShield = 0;
+            if (activeDefender.activeShieldHp > 0) {
+                absorbedByShield = Math.min(activeDefender.activeShieldHp, incomingDamage);
+                activeDefender.activeShieldHp -= absorbedByShield;
+                incomingDamage -= absorbedByShield;
+
+                const sCol = activeDefender.activeShieldType === 'blue' ? '#38bdf8' : '#4ade80';
+                sound.playShieldBlock();
+                spawnBurst(activeDefender.x, activeDefender.y - 30, sCol, 28, 1.3);
+                spawnShockwave(activeDefender.x, activeDefender.y - 30, sCol, 135);
+
+                if (activeDefender.activeShieldHp <= 0) {
+                    activeDefender.activeShieldType = 'none';
+                }
+            }
+
+            const totalDamage = incomingDamage;
+
+            sound.playCollision(power, flameUsed !== 'none' || absorbedByShield > 0);
+            screenShake = (8 + power * 14) * (flameUsed !== 'none' ? 1.4 : 1);
+
+            const hitX = (proj.x + activeDefender.x) * 0.5;
+            const hitY = (proj.y + activeDefender.y) * 0.5;
+
+            let primaryColor = activeAttacker.id === 0 ? '#ef4444' : '#22c55e';
+            if (flameUsed === 'blue') primaryColor = '#38bdf8';
+            else if (flameUsed === 'green') primaryColor = '#4ade80';
+
+            spawnBurst(hitX, hitY, primaryColor, flameUsed !== 'none' ? 32 : 20, flameUsed !== 'none' ? 1.5 : 1.0);
+            spawnBurst(hitX, hitY, '#fde047', 12, 0.9);
+            spawnShockwave(hitX, hitY, flameUsed !== 'none' ? primaryColor : '#fde047', flameUsed !== 'none' ? 165 : 110);
+
+            const dirSign = activeAttacker.id === 0 ? 1 : -1;
+            proj.vx = -dirSign * (4.5 + power * 3);
+            proj.vy = -3.5 - power * 2;
+            proj.vAngle = -dirSign * 0.18;
+
+            activeDefender.grip = Math.max(0, activeDefender.grip - totalDamage);
+
+            if (flameUsed === 'blue') activeAttacker.blueFlame = false;
+            else if (flameUsed === 'green') activeAttacker.greenFlame = false;
+
+            const prevScore = activeAttacker.lastBaseScore;
+            if (prevScore !== null && flameUsed === 'none') {
+                const sumTwo = prevScore + baseDmg;
+
+                if (prevScore === 20 && baseDmg === 20) {
+                    activeAttacker.blueFlame = true;
+                    activeAttacker.blueHareCharges += 1;
+                    activeAttacker.lastBaseScore = null;
+                    sound.playPowerActivate();
+                    spawnBurst(activeAttacker.baseX, activeAttacker.baseY - 35, '#38bdf8', 30, 1.3);
+                    spawnFloatingText(activeAttacker.baseX, activeAttacker.baseY - 102, '🔥 MAVİ ALEV + 🔵🛡️ HARE KAZANDIN!', '#38bdf8');
+                } else if (prevScore >= 17 && baseDmg >= 17 && sumTwo >= 34 && sumTwo <= 39) {
+                    activeAttacker.greenFlame = true;
+                    activeAttacker.greenHareCharges += 1;
+                    activeAttacker.lastBaseScore = null;
+                    sound.playPowerActivate();
+                    spawnBurst(activeAttacker.baseX, activeAttacker.baseY - 35, '#4ade80', 28, 1.2);
+                    spawnFloatingText(activeAttacker.baseX, activeAttacker.baseY - 102, `💚 YEŞİL ALEV + 🟢🛡️ HARE (${sumTwo})!`, '#4ade80');
+                } else {
+                    activeAttacker.lastBaseScore = baseDmg;
+                }
+            } else {
+                activeAttacker.lastBaseScore = baseDmg;
+            }
+
+            updateHUD();
+
+            if (absorbedByShield > 0) {
+                spawnFloatingText(activeDefender.x, activeDefender.y - 106, `🛡️ HARE -${absorbedByShield} EMİLDİ!`, '#ffffff');
+            }
+            let dmgColor = '#ffffff';
+            let dmgText = `-${totalDamage} HP`;
+            if (flameUsed === 'blue') {
+                dmgColor = '#38bdf8';
+                dmgText = `🔥 -${totalDamage} HP (2X!)`;
+            } else if (flameUsed === 'green') {
+                dmgColor = '#4ade80';
+                dmgText = `💚 -${totalDamage} HP (1.5X!)`;
+            } else if (baseDmg === 20) {
+                dmgColor = '#fde047';
+                dmgText = `💥 -${totalDamage} HP!`;
+            }
+            spawnFloatingText(activeDefender.x, activeDefender.y - 78, dmgText, dmgColor);
+
+            if (activeDefender.grip <= 0) {
+                activeDefender.grip = 0;
+                updateHUD();
+
+                activeDefender.suctionAttached = false;
+                activeDefender.knockedOut = true;
+                activeDefender.koX = activeDefender.x;
+                activeDefender.koY = activeDefender.y;
+                activeDefender.koVx = dirSign * (7 + power * 7);
+                activeDefender.koVy = -8 - power * 5;
+                activeDefender.koAngle = 0;
+                activeDefender.koVAngle = dirSign * 0.22;
+
+                sound.playSuctionPop(true);
+                spawnBurst(activeDefender.baseX, activeDefender.baseY, '#ffffff', 26, 1.4);
+                spawnShockwave(activeDefender.baseX, activeDefender.baseY, '#ef4444', 165);
+                spawnFloatingText(activeDefender.x, activeDefender.y - 128, 'VAKUM KOPTU! DEVRİLDİ!', '#fb7185');
+
+                pendingWinner = activeAttacker;
+                pendingNextTurn = false;
+            } else {
+                activeDefender.angularVel = dirSign * (10 + power * 14);
+                pendingWinner = null;
+                pendingNextTurn = true;
+            }
+        }
+
+        function completeTurnTransition() {
+            if (pendingWinner) {
+                gameState = 'GAMEOVER';
+                clearSavedGame();
+                checkSavedGameOnMenu();
+                sound.playVictory();
+                const def = CHARACTER_DEFS[pendingWinner.charType];
+                document.getElementById('winnerEmoji').textContent = `${def.emoji}👑`;
+                document.getElementById('winnerTitle').textContent = `${def.name.toUpperCase()} KAZANDI!`;
+                document.getElementById('winnerSubtitle').textContent = `${activeDefender.name}'nin vakumu yerden koptu ve yılbaşı masasına devrildi!`;
+                gameOverModal.classList.remove('hidden');
+            } else if (pendingNextTurn) {
+                nextTurn();
+            }
+        }
+
+        // ==========================================
+        // 12. ANA ÇİZİM (RENDER) DÖNGÜSÜ
+        // ==========================================
+        function drawAimGuide() {
+            if (gameState !== 'AIMING' || aimPullRatio < 0.1) return;
+            if (gameMode === 'CPU' && currentTurn === 1) return;
+
+            const attacker = toys[currentTurn];
+            const startX = attacker.x;
+            const startY = attacker.y - attacker.height * 0.45;
+            const guideLen = 70 + aimPullRatio * 180;
+
+            ctx.save();
+            ctx.strokeStyle = attacker.blueFlame
+                ? 'rgba(56, 189, 248, 0.75)'
+                : (attacker.greenFlame ? 'rgba(74, 222, 128, 0.75)' : 'rgba(255, 255, 255, 0.55)');
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(attacker.baseX, attacker.baseY);
+            ctx.lineTo(attacker.x, attacker.y);
+            ctx.stroke();
+
+            const dotCount = 9;
+            for (let i = 1; i <= dotCount; i++) {
+                const t = i / dotCount;
+                const px = startX + Math.cos(aimAngle) * guideLen * t;
+                const py = startY + Math.sin(aimAngle) * guideLen * t;
+                const dotR = (1 - t * 0.45) * 6.5;
+
+                if (attacker.blueFlame) {
+                    ctx.fillStyle = `rgba(56, 189, 248, ${0.95 - t * 0.5})`;
+                } else if (attacker.greenFlame) {
+                    ctx.fillStyle = `rgba(74, 222, 128, ${0.95 - t * 0.5})`;
+                } else {
+                    ctx.fillStyle = currentTurn === 0
+                        ? `rgba(220, 38, 38, ${0.9 - t * 0.5})`
+                        : `rgba(16, 185, 129, ${0.9 - t * 0.5})`;
+                }
+                ctx.beginPath();
+                ctx.arc(px, py, dotR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function renderToyEntity(toy, hideIfProjectile = false) {
+            if (hideIfProjectile) return;
+
+            const r = toy.radius;
+            const h = toy.height;
+            const aura = getActiveAuraType(toy);
+
+            if (toy.knockedOut) {
+                ctx.save();
+                ctx.translate(toy.koX, toy.koY);
+                ctx.rotate(toy.koAngle);
+                drawCapsuleCharacter(ctx, toy.charType, r, h, true, 'none');
+                ctx.restore();
+                return;
+            }
+
+            const bodyBottomX = toy.x - Math.sin(toy.tiltAngle) * 14;
+            const bodyBottomY = toy.y - 12;
+            drawSuctionCup(ctx, toy.baseX, toy.baseY, bodyBottomX, bodyBottomY, r, toy.suctionAttached, toy.grip / 100);
+
+            ctx.save();
+            ctx.translate(bodyBottomX, bodyBottomY);
+            ctx.rotate(toy.tiltAngle);
+            ctx.translate(0, -h * 0.5);
+            drawCapsuleCharacter(ctx, toy.charType, r, h, false, aura);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.save();
+
+            if (screenShake > 0.2) {
+                const sx = (Math.random() - 0.5) * screenShake;
+                const sy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            drawChristmasBackground();
+
+            if (gameState === 'AIMING') {
+                drawAimGuide();
+            }
+
+            renderToyEntity(toys[0], proj.active && activeAttacker === toys[0]);
+            renderToyEntity(toys[1], proj.active && activeAttacker === toys[1]);
+
+            if (proj.active && activeAttacker) {
+                ctx.save();
+                ctx.translate(proj.x, proj.y - activeAttacker.height * 0.5);
+                ctx.rotate(proj.angle);
+                drawCapsuleCharacter(ctx, activeAttacker.charType, activeAttacker.radius, activeAttacker.height, true, proj.flameType);
+                ctx.restore();
+            }
+
+            drawEffects(shockwaves, particles, floatingTexts);
+
+            ctx.restore();
+        }
+
+        function drawEffects(swList, pList, ftList) {
+            swList.forEach(s => {
+                ctx.save();
+                ctx.strokeStyle = s.color;
+                ctx.globalAlpha = Math.max(0, s.alpha);
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            pList.forEach(p => {
+                ctx.save();
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            ftList.forEach(f => {
+                ctx.save();
+                ctx.font = '800 22px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.globalAlpha = Math.max(0, f.alpha);
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+                ctx.lineWidth = 5;
+                ctx.strokeText(f.text, f.x, f.y);
+                ctx.fillStyle = f.color;
+                ctx.fillText(f.text, f.x, f.y);
+                ctx.restore();
+            });
+        }
+
+        // ==========================================
+        // 13. KARAKTER SEÇİM UI & BUTON OLAYLARI
+        // ==========================================
+        function buildCharacterSelectionUI() {
+            const p1Grid = document.getElementById('p1CharGrid');
+            const p2Grid = document.getElementById('p2CharGrid');
+            const p1Label = document.getElementById('p1SelectedLabel');
+            const p2Label = document.getElementById('p2SelectedLabel');
+
+            p1Grid.innerHTML = '';
+            p2Grid.innerHTML = '';
+
+            Object.values(CHARACTER_DEFS).forEach(char => {
+                const imgPath = encodeURI(ASSET_PATHS[char.id]);
+
+                const btn1 = document.createElement('button');
+                btn1.type = 'button';
+                btn1.className = `char-btn btn-bounce rounded-xl p-1 border-2 border-stone-200 bg-white flex flex-col items-center justify-center ${selectedCharP1 === char.id ? 'selected-p1' : ''}`;
+                btn1.innerHTML = `
+                    <img src="${imgPath}" alt="${char.name}" class="w-9 h-11 object-contain mb-0.5 pointer-events-none" onerror="this.outerHTML='<span class=\\'text-xl mb-0.5\\'>${char.emoji}</span>'" />
+                    <span class="text-[9px] sm:text-[10px] font-extrabold text-stone-800 leading-tight text-center">${char.name}</span>
+                `;
+                btn1.addEventListener('click', () => {
+                    selectedCharP1 = char.id;
+                    p1Label.textContent = `${char.emoji} ${char.name}`;
+                    buildCharacterSelectionUI();
+                });
+                p1Grid.appendChild(btn1);
+
+                const btn2 = document.createElement('button');
+                btn2.type = 'button';
+                btn2.className = `char-btn btn-bounce rounded-xl p-1 border-2 border-stone-200 bg-white flex flex-col items-center justify-center ${selectedCharP2 === char.id ? 'selected-p2' : ''}`;
+                btn2.innerHTML = `
+                    <img src="${imgPath}" alt="${char.name}" class="w-9 h-11 object-contain mb-0.5 pointer-events-none" onerror="this.outerHTML='<span class=\\'text-xl mb-0.5\\'>${char.emoji}</span>'" />
+                    <span class="text-[9px] sm:text-[10px] font-extrabold text-stone-800 leading-tight text-center">${char.name}</span>
+                `;
+                btn2.addEventListener('click', () => {
+                    selectedCharP2 = char.id;
+                    p2Label.textContent = `${char.emoji} ${char.name}`;
+                    buildCharacterSelectionUI();
+                });
+                p2Grid.appendChild(btn2);
+            });
+        }
+
+        // Hare (Koruma Kalkanı) Buton Tıklamaları
+        p1GreenHareBtn.addEventListener('click', (e) => { e.stopPropagation(); activateHareShield(0, 'green'); });
+        p1BlueHareBtn.addEventListener('click', (e) => { e.stopPropagation(); activateHareShield(0, 'blue'); });
+        p2GreenHareBtn.addEventListener('click', (e) => { e.stopPropagation(); activateHareShield(1, 'green'); });
+        p2BlueHareBtn.addEventListener('click', (e) => { e.stopPropagation(); activateHareShield(1, 'blue'); });
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                botDifficulty = btn.dataset.diff;
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected-diff'));
+                btn.classList.add('selected-diff');
+            });
+        });
+
+        function returnToMainMenu() {
+            isDragging = false;
+            proj.active = false;
+            timingContainer.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+            hudPanel.classList.add('hidden');
+            checkSavedGameOnMenu();
+            startModal.classList.remove('hidden');
+            gameState = 'MENU';
+        }
+
+        document.getElementById('btnModeCPU').addEventListener('click', () => startGame('CPU'));
+        document.getElementById('btnMode2P').addEventListener('click', () => startGame('2P'));
+        document.getElementById('btnLoadSaved').addEventListener('click', () => loadSavedGame());
+        document.getElementById('saveGameBtn').addEventListener('click', () => saveGameState(true));
+        document.getElementById('hudMenuBtn').addEventListener('click', () => {
+            saveGameState(false);
+            returnToMainMenu();
+        });
+        document.getElementById('btnRestart').addEventListener('click', () => startGame(gameMode));
+        document.getElementById('btnMenu').addEventListener('click', () => returnToMainMenu());
+
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            sound.init();
+            const isMuted = sound.toggleMute();
+            document.getElementById('soundOnIcon').classList.toggle('hidden', isMuted);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', !isMuted);
+        });
+
+        function gameLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            buildCharacterSelectionUI();
+            checkSavedGameOnMenu();
+            resizeCanvas();
+            initAtmosphereParticles();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
